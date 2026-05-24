@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:munit="http://www.mulesoft.org/schema/mule/munit"
+	xmlns:munit-tools="http://www.mulesoft.org/schema/mule/munit-tools" xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xsi:schemaLocation="
+		http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+		http://www.mulesoft.org/schema/mule/munit http://www.mulesoft.org/schema/mule/munit/current/mule-munit.xsd
+		http://www.mulesoft.org/schema/mule/munit-tools  http://www.mulesoft.org/schema/mule/munit-tools/current/mule-munit-tools.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+	<munit:config name="weatherapi-test-suite.xml" />
+	<munit:test name="weatherapi-test-suite-get:\weather:weatherapi-configTest" doc:id="87d215bf-5b2b-4841-b003-493dd694571b" description="Test" ignore="true">
+		<munit:behavior >
+			<munit-tools:mock-when doc:name="Mock when" doc:id="cc447e3e-05ff-400c-8579-25c31b1c64d7" processor="http:request">
+				<munit-tools:with-attributes >
+					<munit-tools:with-attribute whereValue="Request" attributeName="doc:name" />
+					<munit-tools:with-attribute whereValue="709c8f91-fbbf-497c-8336-4c10cacb5aa7" attributeName="doc:id" />
+				</munit-tools:with-attributes>
+				<munit-tools:then-return >
+					<munit-tools:payload value="#[MunitTools::getResourceAsString('weatherdata.json')]" />
+					<munit-tools:attributes value='#[{ queryParams:{ "Location":"chennai"} }]' />
+				</munit-tools:then-return>
+			</munit-tools:mock-when>
+		</munit:behavior>
+		<munit:execution >
+			<munit:set-event doc:name="Set Event" doc:id="b309961e-a5af-42c9-bc6d-4485a98934da" >
+				<munit:attributes value='#[{ queryParams:{ "Location":"chennai"} }]' />
+			</munit:set-event>
+			<flow-ref doc:name="Flow-ref to get:\weather:weatherapi-config" doc:id="f2c85131-8be6-43b1-b11f-95f1edcaeb44" name="get:\weather:weatherapi-config"/>
+		</munit:execution>
+		<munit:validation >
+			<munit-tools:assert-equals doc:name="Assert equals" doc:id="3524537f-e06d-47d7-b281-d678f275a638" actual="#[payload.location.country]" expected='#["India"]'/>
+		</munit:validation>
+	</munit:test>
+	<munit:test name="weatherapi-test-suite-get:\weather:weatherapi-configTest1" doc:id="3dea1ce1-75c3-4fd0-81f5-8709f93c254d" description="Test">
+		<munit:behavior >
+			<munit-tools:mock-when doc:name="Mock when" doc:id="52f7baa3-edb5-4196-b18e-de6d8bbf5e4f" processor="http:request">
+				<munit-tools:with-attributes >
+					<munit-tools:with-attribute whereValue="Request" attributeName="doc:name" />
+					<munit-tools:with-attribute whereValue="709c8f91-fbbf-497c-8336-4c10cacb5aa7" attributeName="doc:id" />
+				</munit-tools:with-attributes>
+				<munit-tools:then-return >
+					<munit-tools:error typeId="APIKIT:BAD_REQUEST" />
+				</munit-tools:then-return>
+			</munit-tools:mock-when>
+		</munit:behavior>
+		<munit:execution >
+			<munit:set-event doc:name="Set Event" doc:id="514abbfe-c64a-4006-ad8c-a2e94308058c" >
+				<munit:attributes value='#[{ queryParams:{ "Location":"chennai"} }]' />
+			</munit:set-event>
+			<try doc:name="Try" doc:id="8da4efc0-1e7a-4daa-a9e2-0d1e70f5c7dc" >
+				<flow-ref doc:name="Flow-ref to get:\weather:weatherapi-config" doc:id="fd8d1f17-2905-4911-8f41-502db0b9195c" name="get:\weather:weatherapi-config" />
+				<error-handler >
+					<on-error-continue enableNotifications="true" logException="true" doc:name="On Error Continue" doc:id="6fa88c4c-7f15-4232-ad48-6c492038224b" type="ANY">
+						<ee:transform doc:name="Transform Message" doc:id="652d46bb-76d4-4925-8113-7ccd26c00705" >
+							<ee:message >
+								<ee:set-payload ><![CDATA[payload]]></ee:set-payload>
+							</ee:message>
+						</ee:transform>
+					</on-error-continue>
+				</error-handler>
+			</try>
+		</munit:execution>
+		<munit:validation >
+			<munit-tools:assert-equals doc:name="Assert equals" doc:id="ac53fed7-ffef-4a21-bc99-a5f49afa2868" actual="#[payload.error.code]" expected="#[400 as Number]"/>
+		</munit:validation>
+	</munit:test>
+
+
+</mule>

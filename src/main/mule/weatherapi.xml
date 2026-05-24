@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule
+	xmlns:secure-properties="http://www.mulesoft.org/schema/mule/secure-properties"
+	xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd http://www.mulesoft.org/schema/mule/mule-apikit http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd 
+http://www.mulesoft.org/schema/mule/secure-properties http://www.mulesoft.org/schema/mule/secure-properties/current/mule-secure-properties.xsd">
+	<http:listener-config
+		name="weatherapi-httpListenerConfig" basePath="/api">
+		<http:listener-connection host="0.0.0.0"
+			port="${port}" />
+	</http:listener-config>
+	<apikit:config name="weatherapi-config"
+		api="resource::af487c16-6b41-4bfe-8ee6-8cc309b394cd:weatherapi:1.0.2:raml:zip:weatherapi.raml"
+		outboundHeadersMapName="outboundHeaders"
+		httpStatusVarName="httpStatus" />
+	<http:request-config name="HTTP_Request_config"
+		doc:name="HTTP Request config"
+		doc:id="c3ab40fd-d43e-4569-8c03-0e77a31aba67">
+		<http:request-connection host="${host}" />
+	</http:request-config>
+	<configuration-properties
+		doc:name="Configuration properties"
+		doc:id="07a9185d-f068-48bf-8cad-9b394c36f49d"
+		file="configuration-external.properties" />
+	<secure-properties:config
+		name="Secure_Properties_Config" doc:name="Secure Properties Config"
+		doc:id="dafe0120-b795-4870-bea2-8007278b42e9"
+		file="secure-prop.properties" key="a3b2sbhuc8dhfhvc" />
+	<flow name="weatherapi-main">
+		<http:listener
+			config-ref="weatherapi-httpListenerConfig" path="/weather">
+			<http:response
+				statusCode="#[vars.httpStatus default 200]">
+				<http:headers><![CDATA[#[vars.outboundHeaders default {}]]]></http:headers>
+			</http:response>
+			<http:error-response
+				statusCode="#[vars.httpStatus default 500]">
+				<http:body><![CDATA[#[payload]]]></http:body>
+				<http:headers><![CDATA[#[vars.outboundHeaders default {}]]]></http:headers>
+			</http:error-response>
+		</http:listener>
+		<apikit:router config-ref="weatherapi-config" />
+		<error-handler ref="ErrorHandler" />
+	</flow>
+	<flow name="weatherapi-console">
+		<http:listener
+			config-ref="weatherapi-httpListenerConfig" path="/console/*">
+			<http:response
+				statusCode="#[vars.httpStatus default 200]">
+				<http:headers>#[vars.outboundHeaders default {}]</http:headers>
+			</http:response>
+			<http:error-response
+				statusCode="#[vars.httpStatus default 500]">
+				<http:body>#[payload]</http:body>
+				<http:headers>#[vars.outboundHeaders default {}]</http:headers>
+			</http:error-response>
+		</http:listener>
+		<apikit:console config-ref="weatherapi-config" />
+		<error-handler>
+			<on-error-propagate type="APIKIT:NOT_FOUND">
+				<ee:transform doc:name="Transform Message">
+					<ee:message>
+						<ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Resource not found"}]]></ee:set-payload>
+					</ee:message>
+					<ee:variables>
+						<ee:set-variable variableName="httpStatus">404
+						</ee:set-variable>
+					</ee:variables>
+				</ee:transform>
+			</on-error-propagate>
+		</error-handler>
+	</flow>
+	<flow name="get:\weather:weatherapi-config">
+		<http:request doc:name="Request"
+			doc:id="709c8f91-fbbf-497c-8336-4c10cacb5aa7"
+			config-ref="HTTP_Request_config" path="/v1/current.json">
+			<http:query-params><![CDATA[#[output application/java
+---
+{
+	q : attributes.queryParams.location,
+	key : (p("secure::apikey"))
+}]]]></http:query-params>
+		</http:request>
+		<logger level="INFO" doc:name="Logger"
+			doc:id="5f855fe3-d261-4b6d-a02a-955553f08742"
+			message="Secure key is succesfully Authenticated and Retrived the data from the down stream." />
+		<ee:transform doc:name="Transform Message" doc:id="7ab68a54-bfe4-493f-a29f-9a6caee58b3f" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+payload]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<error-handler ref="ErrorHandler" />
+	</flow>
+</mule>
